@@ -1,0 +1,109 @@
+---
+description: Apply these rules when making changes to the project
+globs:
+alwaysApply: true
+---
+
+Update this rule if user requested changes to the project requirement, etc.
+# Project Requirements Document (PRD)
+
+## 1. Project Overview
+
+We’re building a clean, intuitive web application that connects directly to a user’s GoHighLevel account via its REST API and surfaces four key modules—social media planning, workflows & automations, opportunity pipeline, and conversations—in one polished interface. By hiding unnecessary menus and features, the app helps marketers and agencies focus on high-impact activities, reduce context switching, and work more efficiently.
+
+This tool is being built to solve the clutter and complexity often experienced in the native GoHighLevel UI. Key objectives for version 1 include: fast, reliable syncing with GoHighLevel; seamless multi-account and multi-user support with role-based permissions; built-in AI suggestions (e.g., caption writing, thread summarization); and a consistent, branded look and feel. Success will be measured by user satisfaction scores (target ≥ 4/5), error rate under 1%, and engagement metrics (weekly active users and scheduled posts).
+
+---
+
+## 2. In-Scope vs. Out-of-Scope
+
+**In-Scope (Version 1):**
+- OAuth 2.0 connection to one or more GoHighLevel accounts (with token storage in Supabase Vault)
+- User authentication and role-based access control (Admin, Editor, Viewer) via Supabase
+- Light and dark theme toggle plus custom branding (logo upload, accent colors)
+- Dashboard overview with cached metrics and charts
+- Social Planner module (calendar view, draft/editor, Facebook, Instagram, LinkedIn, Twitter)
+- Workflows & Automations list and editor (enable/disable triggers and actions)
+- Opportunities (customizable pipeline, drag-and-drop kanban, deal detail drawer)
+- Conversations unified inbox (SMS, email, chat threads; search, reply, assign, tag)
+- Notification system: in-app toasts/badges, email digests/alerts, opt-in SMS via Twilio
+- AI Suggest buttons: caption suggestions, thread summaries, workflow optimizations
+- Caching strategy (metrics 5 min, pipelines 2 min, conversations 30 sec) and rate-limit handling
+- CI/CD setup with end-to-end tests (Playwright) and hosting on Vercel + Supabase
+
+**Out-of-Scope (Later Phases):**
+- Native mobile apps or mobile-first offline support
+- Support for social networks beyond the four launch channels
+- Real-time updates via webhooks or sockets (polling only)
+- Advanced analytics/report builder or BigQuery integration
+- In-depth team chat or resource sharing inside the app
+- Third-party plugin marketplace or extensibility layer
+- Automated UI personalization (beyond basic theming)
+
+---
+
+## 3. User Flow
+
+When a new user arrives, they land on a signup page powered by Supabase OAuth. After registering, they’re prompted to connect one or more GoHighLevel accounts via the standard OAuth 2.0 authorization code flow. Access tokens and refresh tokens are securely vaulted in Supabase, and the user is then redirected to the Dashboard.
+
+On the Dashboard, the user sees summary cards for upcoming social posts, active automations, pipeline status, and unread conversations. The left sidebar lists the four main modules plus Settings. Clicking “Social Planner” opens a full-screen calendar; “Automations” shows a searchable list with on/off toggles; “Opportunities” displays a kanban board with drag-and-drop; “Conversations” brings up a unified inbox. A global “Suggest” button appears contextually in each module to trigger AI features.
+
+---
+
+## 4. Core Features
+
+- **Authentication & Accounts**: Supabase OAuth + Supabase Vault for tokens; multi-account linking; role-based permissions (Admin, Manager, Contributor, Viewer).
+- **Branding & Themes**: Light/dark mode switch; logo upload; primary/secondary accent colors from user’s brand.
+- **Dashboard**: Cards showing key metrics; mini-charts; next scheduled post; alerts for workflow errors and high-value deals.
+- **Social Planner**: Month/week/day views; post editor modal; channel filters; draft, approve, and publish workflows; context “Suggest Caption” button calling GPT-4.
+- **Workflows & Automations**: List of workflows; search and status toggles; detailed editor page to configure triggers, conditions, and actions; “Recommend Optimizations” button for AI tips.
+- **Opportunities (Pipeline)**: Customizable stage names; multiple pipelines per account; drag-and-drop kanban; quick-add contact/deal; deal detail drawer with notes and AI “Summarize Thread.”
+- **Conversations**: Unified inbox for SMS/email/chat; search, filter, bulk actions; assign and tag threads; “Summarize Thread” AI action for long conversations.
+- **Notifications**: In-app toasts and badge counts; configurable email digests/alerts; opt-in SMS for urgent events (Twilio integration).
+- **Settings**: Manage connected GHL accounts; user profile and permissions; app preferences (cache lifetimes, AI quotas, theme defaults); branding options.
+
+---
+
+## 5. Tech Stack & Tools
+
+- **Frontend**: Next.js 16 (App Router) + TypeScript + Tailwind CSS + shadcn/UI components; Turbopack bundler.
+- **Backend/API**: Next.js API routes + proxy.ts for secure calls to GoHighLevel API v2 (OAuth 2.0) with version header.
+- **Auth & Storage**: Supabase (Auth, RLS, Vault for tokens, Postgres database for preferences and caching).
+- **AI Integration**: OpenAI GPT-4 via a secure Edge Function; manual triggers in UI.
+- **Notifications**: Supabase triggers + Edge Functions; email via Supabase SMTP or SendGrid; SMS via Twilio.
+- **Testing & CI/CD**: Playwright for end-to-end tests; GitHub Actions for CI; Vercel for frontend; Supabase for database and Edge Functions.
+
+---
+
+## 6. Non-Functional Requirements
+
+- **Performance**: Initial page load under 2 seconds; module switch under 1 second after cache; background data refresh without blocking UI.
+- **Scalability**: Handle 10 accounts per user; up to 1,000 active deals, 5,000 conversation threads; horizontal scaling via Vercel and Supabase.
+- **Security**: All API routes authenticated (JWT); tokens encrypted in vault; rate-limit handling with exponential backoff; verify GHL webhooks signature if used later.
+- **Usability**: WCAG 2.1 AA compliance; responsive layout (menu collapse on mobile); clear error states with user guidance.
+- **Reliability**: 99.9% uptime; automatic retries for transient API errors; dashboard data eventually consistent within defined cache windows.
+
+---
+
+## 7. Constraints & Assumptions
+
+- GoHighLevel enforces 100 requests/10 seconds and 200k/day limits per sub-account; we’ll poll at defined intervals (no webhooks) and implement exponential backoff on 429 responses.
+- Users prefer manual AI triggers to control cost and latency; automated suggestions are optional.
+- Supabase Edge Functions cold start time (~50–100 ms) is acceptable for proxying GHL calls and AI requests.
+- Custom pipelines and stage names are stored in our database, not GHL, to allow UI-only updates.
+- Token refresh using PKCE and OAuth 2.0 Authorization Code Flow; refresh tokens valid 1 year, access tokens 24 hours.
+
+---
+
+## 8. Known Issues & Potential Pitfalls
+
+- **API Rate Limits**: Risk of 429 errors if many users poll simultaneously. Mitigation: centralized request queue or shared cache layer.
+- **Data Freshness**: Polling windows may cause slight staleness (30 sec–5 min). Mitigation: show "Last updated" timestamps and manual refresh buttons.
+- **Token Revocation**: If a user revokes GHL access, API calls will fail. Mitigation: catch 401 errors, prompt for re-authentication.
+- **AI Costs & Latency**: GPT calls can be slow or expensive. Mitigation: enforce rate limits on suggest buttons; show loading indicators and fallback messaging.
+- **SMS Deliverability**: Twilio quotas and carrier filtering may delay urgent alerts. Mitigation: fallback to email or in-app alert for critical events.
+
+
+---
+
+This PRD serves as the single source of truth for all subsequent technical documents—Tech Stack, Frontend Guidelines, Backend Structure, App Flow, and IDE Rules. It defines what we build, how users navigate it, and which technologies tie it all together, leaving no room for ambiguity.

@@ -1,0 +1,132 @@
+---
+description: Apply these rules when making changes to the project
+globs:
+alwaysApply: true
+---
+
+Update this rule if user requested changes to the project requirement, etc.
+# Tech Stack for GoHighLevel Management Web App
+
+This document explains in everyday language the technologies chosen to build a clean, intuitive web app that connects to GoHighLevel and focuses on social planning, automations, pipelines, and conversations. Each section describes what we used, why we used it, and how it benefits the project.
+
+## Frontend Technologies
+
+We selected a modern, component-driven stack to ensure a fast, responsive, and maintainable user interface.
+
+- **Next.js 16 (App Router)**
+  • Provides server rendering and client transitions without full reloads.
+  • App Router organizes pages and layouts in a predictable folder structure.
+- **TypeScript**
+  • Catches bugs early by checking types as we code.
+  • Makes components and API calls more self-documenting.
+- **Tailwind CSS**
+  • Utility-first styling lets us build custom designs quickly.
+  • Encourages consistency in spacing, colors, and typography.
+- **shadcn/UI**
+  • A set of prebuilt, accessible React components.
+  • Speeds up building buttons, modals, forms, and other UI elements.
+- **Turbopack bundler**
+  • Dramatically faster builds and hot reloads compared to Webpack.
+
+These choices give us a snappy interface, consistent visuals, and clear code that any developer can pick up.
+
+## Backend Technologies
+
+Our backend is lightweight and focused on proxying calls securely, storing user data, and running small functions at the edge.
+
+- **Next.js API Routes + proxy.ts**
+  • Acts as a middleman for all GoHighLevel API calls.
+  • Keeps API keys and tokens hidden from the browser.
+- **Supabase**
+  • **Auth & Row-Level Security (RLS):** Manages user sign-up, sign-in, social logins (Google/GitHub), and roles (Admin, Editor, Viewer).
+  • **Vault:** Securely stores GoHighLevel access tokens and refresh tokens.
+  • **PostgreSQL Database:** Saves user profiles, branding settings, custom pipelines, and cached API responses.
+  • **Edge Functions & Triggers:** Runs small serverless functions for notifications, AI calls, and data processing close to users.
+- **OpenAI GPT-4 Integration**
+  • Exposed via a secure Edge Function.
+  • Powers “Suggest Caption,” “Summarize Thread,” and “Recommend Optimizations” on demand.
+- **Notification Service**
+  • **Supabase triggers + Edge Functions:** Listens for database changes and fires notifications.
+  • **Email:** Sent via Supabase SMTP or SendGrid.
+  • **SMS:** Dispatched through Twilio for urgent alerts.
+
+Together, these technologies handle authentication, data storage, secure API proxying, and on-the-fly AI features.
+
+## Infrastructure and Deployment
+
+We set up a fully managed, automated environment so deploying and scaling the app is frictionless.
+
+- **Vercel**
+  • Hosts the Next.js frontend and API routes.
+  • Automatically deploys each Git push.
+  • Provides global edge caching for static assets and Server Components.
+- **Supabase (Managed)**
+  • Hosts the database, Auth, and Edge Functions.
+  • Scales PostgreSQL and serverless functions without manual ops.
+- **GitHub & GitHub Actions**
+  • Version control and collaboration on code.
+  • CI pipeline runs TypeScript checks, linters, and Playwright end-to-end tests on every pull request.
+  • On success, automatically deploys to Vercel and updates Supabase migrations.
+- **Environment Variables**
+  • Securely store GoHighLevel credentials, OpenAI key, Twilio keys, and Supabase URL/keys.
+  • Managed in Vercel and Supabase dashboards.
+
+This setup ensures reliable, zero-downtime deployments, automatic testing, and easy rollbacks.
+
+## Third-Party Integrations
+
+We integrate a handful of external services to extend the app’s capabilities without reinventing the wheel.
+
+- **GoHighLevel REST API v2**
+  • Connected via OAuth 2.0 for multi-account support.
+  • Proxied through Next.js API routes to enforce rate limiting and security.
+- **OpenAI GPT-4**
+  • Powers AI features on manual "Suggest" button clicks.
+  • Ensures users control when API calls incur latency or cost.
+- **Twilio**
+  • Sends opt-in SMS alerts for critical events (e.g., workflow failures, deal won/lost).
+- **Email (Supabase SMTP / SendGrid)**
+  • Delivers daily/weekly digests and high-priority notifications.
+- **Supabase Social Login (Google/GitHub)**
+  • Allows users to sign up quickly without creating a new password.
+
+These integrations enrich the user experience by providing proven services for messaging, AI, and external data.
+
+## Security and Performance Considerations
+
+We’ve baked in measures to protect user data and keep the app fast and responsive.
+
+- **Authentication & Authorization**
+  • All API routes require a valid Supabase JWT.
+  • Role-based permissions enforced via Supabase RLS policies.
+- **Token Security**
+  • GoHighLevel tokens are encrypted in Supabase Vault.
+  • Refresh logic handled transparently in Edge Functions.
+- **Rate-Limit Handling**
+  • Centralized backoff logic on 429 responses.
+  • Polling intervals tuned (dashboard 5 min, pipelines 2 min, inbox 30 sec).
+- **Caching Strategy**
+  • Database caching of frequent API responses with configurable lifetimes.
+  • Next.js `use cache` directive for stable data.
+- **Performance Optimizations**
+  • Lazy-load heavy components and paginated lists.
+  • Use Suspense boundaries for partial rendering.
+  • Turbopack for faster builds and refreshes.
+- **Data Protection**
+  • Encrypt sensitive fields at rest.
+  • Use HTTPS and secure headers on all routes.
+  • Validate and sanitize all user inputs.
+
+These practices ensure we stay within GoHighLevel’s rate limits, guard against data leaks, and deliver a smooth UI.
+
+## Conclusion and Overall Tech Stack Summary
+
+Our stack combines modern frameworks, managed services, and best-of-breed integrations to meet the project goals:
+
+- **Fast, intuitive UI:** Next.js 16 + TypeScript + Tailwind + shadcn/UI + Turbopack.
+- **Secure, reliable backend:** Next.js API routes + Supabase (Auth, Vault, Postgres, Edge Functions).
+- **AI on demand:** GPT-4 calls triggered manually to control cost and latency.
+- **Notifications:** In-app, email, and SMS via Supabase Edge Functions and Twilio.
+- **Automated workflows:** GitHub Actions + Playwright + Vercel for CI/CD.
+
+By choosing these technologies, we ensure the app is easy to develop, test, and maintain, while providing users with a clutter-free, branded experience for managing social posts, automations, pipelines, and conversations—all in one place.

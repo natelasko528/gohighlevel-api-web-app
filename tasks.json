@@ -1,0 +1,105 @@
+{
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Initialize Project Infrastructure",
+      "status": "completed",
+      "details": "Initialize Next.js with Turbopack. Install and configure Tailwind CSS. Set up shadcn/UI and add foundational components like buttons, modals, and layout wrappers. Configure light and dark mode theming support. Prepare Vercel deployment settings and environment variables.",
+      "priority": "high",
+      "description": "Set up the Next.js 16 App Router project with TypeScript, Tailwind CSS, and shadcn/UI components.",
+      "dependencies": [],
+      "testStrategy": "Verify the app compiles locally, renders a basic layout with shadcn/UI components, toggles themes successfully, and deploys to Vercel without errors."
+    },
+    {
+      "id": 2,
+      "title": "Configure Supabase Auth and Database Schema",
+      "status": "completed",
+      "details": "Implement Supabase OAuth for user signups. Create database tables for user profiles, preferences, and caching metadata. Configure Row Level Security (RLS) policies based on roles (Admin, Editor, Viewer). Initialize Supabase Vault to securely store GoHighLevel API tokens.",
+      "priority": "high",
+      "description": "Set up Supabase authentication, PostgreSQL database schema, and Vault for secure token storage.",
+      "dependencies": [],
+      "testStrategy": "Write integration tests to verify successful user registration, login, role assignment, and secure data retrieval adhering to RLS policies."
+    },
+    {
+      "id": 3,
+      "title": "Implement GoHighLevel OAuth Integration",
+      "status": "completed",
+      "details": "Create Next.js API routes to handle the OAuth callback. Exchange the authorization code for access and refresh tokens. Store these tokens securely in Supabase Vault. Implement a PKCE flow and a background utility to automatically refresh access tokens before their 24-hour expiration.",
+      "priority": "high",
+      "description": "Build the OAuth 2.0 authorization code flow to connect user accounts to GoHighLevel.",
+      "dependencies": [],
+      "testStrategy": "Manually connect a test GoHighLevel account. Verify tokens are successfully encrypted in the Vault and that the refresh token utility correctly issues a new access token."
+    },
+    {
+      "id": 4,
+      "title": "Develop Core API Proxy and Rate Limiting Layer",
+      "status": "completed",
+      "details": "Build a proxy.ts utility to attach the correct GHL version headers and bearer tokens. Implement an exponential backoff strategy to handle HTTP 429 errors. Integrate a caching layer in Supabase to store frequent API responses based on defined TTLs (e.g., metrics 5 min, pipelines 2 min).",
+      "priority": "high",
+      "description": "Create a secure Next.js API proxy to route frontend requests to the GoHighLevel API with rate limiting and caching.",
+      "dependencies": [],
+      "testStrategy": "Mock GHL API responses including 429 rate limits. Assert that the proxy retries with backoff, correctly returns cached data within TTL windows, and successfully passes valid requests."
+    },
+    {
+      "id": 5,
+      "title": "Build Dashboard Overview Module",
+      "status": "completed",
+      "details": "Create a responsive grid layout using Tailwind CSS. Fetch data via the API proxy layer to populate summary cards and mini-charts. Implement loading skeletons and error boundaries for graceful degradation. Ensure data polling respects the 5-minute cache window.",
+      "priority": "medium",
+      "description": "Develop the main dashboard UI to display key metrics, upcoming posts, active automations, and open opportunities.",
+      "dependencies": [],
+      "testStrategy": "Load the dashboard with mock data. Verify responsive design on mobile and desktop viewports. Check that loading states appear correctly during data fetches."
+    },
+    {
+      "id": 6,
+      "title": "Implement Social Planner and AI Captions",
+      "status": "completed",
+      "details": "Build a calendar interface with month, week, and day toggles. Develop a post editor modal supporting Facebook, Instagram, LinkedIn, and Twitter. Create a secure Edge Function to call the OpenAI GPT-4 API for generating contextual caption suggestions based on user prompts.",
+      "priority": "medium",
+      "description": "Create the social media calendar view, post editor modal, and integrate GPT-4 for caption suggestions.",
+      "dependencies": [],
+      "testStrategy": "Test calendar navigation and post creation flow. Trigger the AI caption suggestion and verify the Edge Function returns a valid response within acceptable latency."
+    },
+    {
+      "id": 7,
+      "title": "Develop Opportunities Kanban Pipeline",
+      "status": "completed",
+      "details": "Implement a drag-and-drop interface using a library like dnd-kit. Map GHL pipeline stages to columns. Build a deal detail drawer component to display contact info and notes. Sync stage changes back to GHL via the API proxy.",
+      "priority": "medium",
+      "description": "Build a drag-and-drop Kanban board for managing sales pipelines and deals.",
+      "dependencies": [],
+      "testStrategy": "Drag a deal card between stages and verify the API proxy sends the correct update payload. Ensure the UI optimistically updates and handles API failures by reverting the card position."
+    },
+    {
+      "id": 8,
+      "title": "Build Conversations Unified Inbox and AI Summaries",
+      "status": "completed",
+      "details": "Develop a split-pane layout with an inbox list and a message thread view. Implement polling every 30 seconds for new messages. Add search, filter, and tagging functionalities. Integrate an AI Summarize button that sends the thread history to a GPT-4 Edge Function.",
+      "priority": "medium",
+      "description": "Create a unified inbox for SMS, email, and chat threads, featuring GPT-4 thread summarization.",
+      "dependencies": [],
+      "testStrategy": "Send a test message to the connected GHL account and verify it appears within the 30-second polling window. Test the AI summarization on a long mock thread."
+    },
+    {
+      "id": 9,
+      "title": "Implement Workflows and Automations Module",
+      "status": "completed",
+      "details": "Fetch and display workflows from GHL. Add on/off toggle switches to enable or disable triggers. Implement client-side search and filtering. Add a contextual AI button that analyzes workflow steps and suggests optimizations via OpenAI.",
+      "priority": "medium",
+      "description": "Develop a searchable list view for active workflows with status toggles and AI optimization tips.",
+      "dependencies": [],
+      "testStrategy": "Toggle a workflow status and verify the GHL API reflects the change. Test the search filter with various keywords to ensure correct list rendering."
+    },
+    {
+      "id": 10,
+      "title": "Configure Settings, Notifications, and CI/CD",
+      "status": "completed",
+      "details": "Build a settings page for user preferences, branding options, and API key management. Set up Supabase triggers for email digests and integrate Twilio for opt-in SMS alerts. Create a GitHub Actions workflow to run Playwright end-to-end tests and trigger Vercel deployments on passing builds.",
+      "priority": "medium",
+      "description": "Finalize app settings, set up Twilio/Email notifications, and establish the GitHub Actions CI/CD pipeline.",
+      "dependencies": [],
+      "testStrategy": "Trigger a mock urgent event to test Twilio SMS delivery. Push a commit to the repository and verify GitHub Actions successfully runs Playwright tests and deploys to Vercel."
+    }
+  ],
+  "expanded_tasks": []
+}

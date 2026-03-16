@@ -1,0 +1,129 @@
+---
+description: Apply these rules when making changes to the project
+globs:
+alwaysApply: true
+---
+
+Update this rule if user requested changes to the project requirement, etc.
+# Security Guidelines for GoHighLevel Management Web App
+
+This document outlines security principles, requirements, and best practices for the GoHighLevel Management Web App—a Next.js + Supabase + Vercel solution integrating with GoHighLevel API, OpenAI, and Twilio. Follow these guidelines to ensure a secure, resilient, and maintainable application.
+
+---
+
+## 1. Security by Design
+
+• Embed security from day one; treat it as a core feature, not an afterthought.
+• Review threat models for each module (OAuth flow, API proxying, AI calls).
+• Use simple, well-understood controls to reduce complexity and errors.
+
+## 2. Authentication & Access Control
+
+• **Supabase Auth**: Enforce strong password policies (min 12 chars, complexity, rotation).
+• **OAuth for GoHighLevel**: Use Authorization Code Flow with PKCE; store access/refresh tokens in Supabase Vault.
+• **JWT Security**: Validate JWT `iss`, `aud`, `exp`; reject tokens with `alg: none`.
+• **Session Management**: Set HttpOnly, Secure, SameSite=Strict cookies; enforce idle (15 min) and absolute (8 h) timeouts.
+• **Role-Based Access Control (RBAC)**:
+  - Define roles: Admin, Editor, Viewer.
+  - Enforce server-side checks on every API route and UI action.
+  - Implement Supabase RLS policies limiting row access by `user_id` and role.
+• **Multi-Factor Authentication (MFA)**: Recommend for Admins via email or TOTP.
+
+## 3. Input Handling & Output Encoding
+
+• Validate **all** inputs on the server:
+  - Use Zod/TypeScript schemas for API route inputs.
+  - Reject unexpected or malformed JSON.
+• Prevent injection:
+  - Proxy GoHighLevel calls; never concatenate user data into URLs.
+  - Use parameterized queries or Supabase client methods.
+• Sanitize dynamic content displayed in React:
+  - Use `dangerouslySetInnerHTML` only with sanitized HTML (DOMPurify).
+  - Always encode user-generated strings in JSX.
+• File Uploads (e.g., logo uploads):
+  - Restrict types (PNG, JPG) and max size (2 MB).
+  - Store files in Supabase Storage with private buckets; serve via signed URLs.
+  - Scan uploads for malware.
+
+## 4. Data Protection & Privacy
+
+• **Encryption in Transit:** Enforce HTTPS/TLS 1.2+ everywhere (Vercel auto-configures).
+• **Encryption at Rest:** Rely on Supabase-managed encryption for database and storage.
+• **Secret Management:**
+  - Keep GoHighLevel, OpenAI, Twilio keys out of code; use Vercel & Supabase environment variables.
+  - Rotate secrets regularly; integrate with a secrets-management solution if available.
+• **PII Handling:**
+  - Mask or hash personal data (emails, phone) in logs.
+  - Comply with GDPR, CCPA: implement data export & deletion workflows.
+• **Backup & Retention:** Define retention policies for cached API responses; purge stale data after 30 days.
+
+## 5. API & Service Security
+
+• **Next.js API Routes:**
+  - Authenticate every route with Supabase JWT.
+  - Sanitize and validate request bodies.
+  - Rate-limit proxy endpoints (e.g., `api/ghl/*`) via middleware (e.g., `express-rate-limit`).
+• **GoHighLevel API:**
+  - Implement exponential backoff on 429 errors.
+  - Cache frequent GET responses (configurable lifetimes) to minimize calls.
+  - Validate redirect URIs in OAuth callback against allow-list.
+• **OpenAI & Twilio:**
+  - Enforce stricter rate limits on AI triggers; show usage quotas in UI.
+  - Use least-privilege API keys; scope Twilio keys to SMS only.
+• **CORS Policy:** Allow only trusted origins (your domain) for API routes.
+• **API Versioning:** Prefix routes (`/api/v1/…`) to support future changes.
+
+## 6. Web Application Security Hygiene
+
+• **Security Headers (via `next.config.js`):**
+  - `Content-Security-Policy`: Restrict scripts, styles, fonts to trusted sources.
+  - `Strict-Transport-Security`: `max-age=63072000; includeSubDomains; preload`.
+  - `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer-when-downgrade`.
+• **CSRF Protection:** Use Supabase-provided CSRF tokens for state-changing routes.
+• **Cookie Settings:** `HttpOnly; Secure; SameSite=Strict`.
+• **Subresource Integrity (SRI):** Add `integrity` attributes to third-party scripts if any.
+
+## 7. Infrastructure & Configuration Management
+
+• **Vercel Setup:**
+  - Restrict deployments to specific branches.
+  - Enable Role-Based Access in Vercel teams.
+  - Store secrets as environment variables; limit developer access.
+• **Supabase Hardening:**
+  - Use RLS policies to isolate user data.
+  - Disable default public `anon` permissions on tables beyond auth.
+  - Rotate service-role keys; audit usage.
+• **Host Hardening:** Rely on managed Vercel/Supabase stacks; disable unnecessary dashboard features.
+• **Updates & Patches:** Regularly update Node.js, Next.js, Supabase client, and tailwind to patch known vulnerabilities.
+
+## 8. Dependency Management
+
+• Pin dependencies with lockfiles (`package-lock.json`).
+• Use `npm audit`, `Snyk`, or GitHub Dependabot to scan for CVEs.
+• Evaluate third-party libraries for maintenance status and popularity before adoption.
+• Remove unused packages to minimize attack surface.
+
+## 9. DevOps & CI/CD Security
+
+• **GitHub Actions:**
+  - Enable branch protection rules; require PR reviews and passing checks.
+  - Store secrets in GitHub Secrets; use least privilege.
+  - Run `npm ci`, lint, typecheck, and Playwright tests on every PR.
+  - Scan code for secrets (pre-commit hook using `husky` & `git-secrets`).
+• **Deployments:**
+  - Automatic staging deploy on merge to `develop`; manual production deploy on `main`.
+  - Use Vercel preview deployments for PR validation.
+• **Monitoring & Logging:**
+  - Integrate Sentry for client/server error tracking; use `@supabase/sentry-js-integration`.
+  - Set up alerts for high error rates or 500 responses.
+
+## 10. Monitoring & Incident Response
+
+• **Runtime Monitoring:** Track API errors, 429s, latency spikes via Sentry & Supabase Logs.
+• **Audit Logs:** Enable Supabase audit logs for RLS events and edge function invocations.
+• **Alerting:** Configure Slack/email alerts for critical failures (token revocation, rate-limit breaches).
+• **Incident Playbook:** Document steps to rotate keys, revoke user sessions, and rollback deployments.
+
+---
+
+By adhering to these guidelines—embracing secure defaults, least privilege, defense in depth, and fail-secure practices—you will build and maintain a robust, trustworthy web application for managing GoHighLevel business workflows.

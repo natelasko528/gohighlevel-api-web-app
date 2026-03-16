@@ -1,0 +1,73 @@
+---
+description: Apply these rules when making changes to the project
+globs:
+alwaysApply: true
+---
+
+Update this rule if user requested changes to the project requirement, etc.
+# App Flow Document
+
+## Onboarding and Sign-In/Sign-Up
+
+A new user begins on the public landing page where a clear call-to-action invites them to either sign up or sign in. They may choose to create an account with email and password or use social login providers such as Google or GitHub through the Supabase OAuth integration. When the user selects social login, they are redirected to the provider’s consent screen and then returned to the app callback route once authorization is complete. If the user chooses email and password, they enter their details and receive a confirmation email. Users who forget their password click the "Forgot Password" link on the login form, receive a reset link, and follow it to enter a new password before returning to the login page.
+
+Immediately after authentication, the user arrives at an account connection page where they are prompted to connect one or more GoHighLevel accounts. They click “Connect Account,” complete the OAuth 2.0 flow for GoHighLevel, and grant permission. Upon success, the app securely stores access and refresh tokens in the Supabase Vault and redirects the user to the main Dashboard. At any time, the user can sign out by clicking their profile icon in the top right corner and selecting “Sign Out,” which clears the session and returns them to the landing page.
+
+## Main Dashboard or Home Page
+
+After signing in and connecting at least one GoHighLevel account, the user sees the Dashboard as the default view. A collapsible sidebar on the left lists links to Dashboard, Social Planner, Automations, Opportunities, Conversations, and Settings. The top header displays the user’s name, a theme toggle switch for light or dark mode, and a profile menu for signing out. The central area shows summary cards for upcoming scheduled posts, active workflows and their statuses, pipeline overview with deal counts by stage, and unread conversation threads. At the bottom of each card there is a “View Details” link that navigates into the corresponding module. A global indicator in the header shows pending notifications and unread counts.
+
+Navigation from the Dashboard to any module is achieved by clicking the sidebar item or the “View Details” link on a summary card. The URL updates without a full page reload and the active module link highlights in the sidebar. The header and sidebar remain consistent across all pages to maintain context.
+
+## Detailed Feature Flows and Page Transitions
+
+When the user selects Social Planner in the sidebar, the calendar view appears in full screen. By default the month view is shown, with controls to switch to week or day views. Channel filters at the top allow the user to show or hide Facebook, Instagram, LinkedIn, and Twitter posts. Clicking on any calendar cell opens a post editor modal where the user composes content, selects channels, and schedules the publish date and time. Within the editor, a “Suggest Caption” button triggers an AI call to GPT-4 which returns caption ideas. The user reviews suggestions, edits as needed, then clicks “Save” to store a draft or “Publish” to send to GoHighLevel immediately. Closing the modal returns the user to the calendar where the new post appears.
+
+In the Automations module, the user sees a searchable list of workflows with name, trigger type, and an on/off toggle for each one. A “Create Workflow” button at the top navigates to the workflow editor page. On this page, the user defines a trigger event, adds conditions, and chains actions using a step builder interface. A “Recommend Optimizations” button runs an AI analysis and opens a side panel with suggested improvements. The user applies edits or leaves the original steps, then clicks “Save and Enable” or “Save as Draft.” Returning to the list view, they may toggle any workflow off or on to pause or resume execution.
+
+When Opportunities is chosen, the user sees a kanban board representing their custom pipeline. Stage names appear across the top, and deals are cards in columns below. The user may drag a deal card from one stage to another to move it through the sales process. Above the board, a pipeline selector lets the user switch among their saved pipelines. Clicking a “+ Add Deal” button opens a drawer from the right where they fill in deal details, assign team members, and set values. After saving, the new deal card appears in the first stage. Clicking on any deal card reopens the detail drawer, displaying deal information, associated contacts, and a history timeline. The user can edit fields or write internal notes before closing the drawer.
+
+In the Conversations module, the user sees a unified inbox listing SMS, email, and chat threads. Each thread row shows the contact name, channel icon, latest message snippet, time stamp, and any tags. A search field above filters by keyword or tag. Clicking a thread opens the conversation view in the main area, showing messages in chronological order. The user types a reply in the text box at the bottom, selects a channel if multiple are available, and hits Send. An “Assign” dropdown allows routing to a team member, and a “Tag” menu lets the user apply labels. For long threads, a “Summarize Thread” button invokes the AI summary feature and displays a concise recap above the conversation. Closing the conversation returns the user to the inbox list.
+
+Throughout all modules, the sidebar and header remain persistent, and the back button or sidebar links allow instant navigation between any sections without leaving the app shell.
+
+## Settings and Account Management
+
+The Settings page houses user and app preferences. In the Connected Accounts section, the user sees a list of GoHighLevel accounts they have linked and a button to add another. Each entry shows status and a “Reconnect” link if tokens expire. In the User Profiles area, an admin can invite team members by email, assign them roles such as Admin, Editor, or Viewer, or revoke access. Under App Preferences, the user sets notification channels and triggers for in-app alerts, email digests, and optional SMS. The theme section allows toggling between light and dark modes or selecting custom accent colors and uploading a brand logo. AI settings let the user adjust quotas or enable automatic suggestions for eligible workflows. Cache lifetimes for dashboard metrics, pipelines, and conversations can be fine-tuned with refresh intervals. Each subsection has a Save button that persists changes and displays a confirmation toast. A link at the top returns the user to the Dashboard.
+
+## Error States and Alternate Paths
+
+If the user enters invalid credentials when signing in, an inline error message appears below the form field explaining the issue. During GoHighLevel connection, if the OAuth token exchange fails, the user sees a full-screen error with a retry button or link to reauthorize. In each feature form, missing required fields highlight in red with messages indicating what needs fixing before submission. When the network connection is lost, a banner appears at the top of the page warning the user and queued changes are saved locally until connectivity returns. If a user with insufficient permissions attempts a restricted action, a modal explains that they lack the required role and suggests contacting an administrator. Rate-limit errors from the GoHighLevel API surface as a toast notification stating the action will retry automatically. In all error views, actionable buttons are provided so the user can recover or navigate back to a stable state.
+
+## Conclusion and Overall App Journey
+
+From landing on the sign-up page to everyday usage of the unified Dashboard, the user engages in a clear progression. They begin by creating a secure account, connect one or more GoHighLevel clients, and step into a streamlined interface where they can plan social posts, manage automation workflows, track pipeline deals, and handle all conversations in one place. Custom branding and theme options keep the app feeling like a natural extension of the user’s own brand. Contextual AI suggestions are only a click away, providing caption ideas, summary recaps, or optimization tips exactly when needed. Settings and administrative features ensure teams of any size can collaborate with precise permissions and notification preferences. Throughout, thoughtful error handling and persistent navigation guard against confusion, leading the user from setup to daily operations in a way that feels polished, cohesive, and under control.
+
+ASCII Flowchart
+
+```
+[Landing Page]
+      |
+      v
+[Sign Up / Sign In] ---> [Forgot Password]
+      |
+      v
+[Connect GoHighLevel Accounts]
+      |
+      v
+   [Dashboard]
+   /   |    \    \
+  v    v     v    v
+[Social][Automations][Opportunities][Conversations]
+ Planner
+   |        |           |               |
+   v        v           v               v
+[Post     [Workflow    [Kanban         [Inbox]
+ Editor]   Editor]     Board & Drawer]  [Thread View]
+      \           |           |             /
+       \          v           v            /
+        +------[Settings & Account Mgmt]--+
+                  |
+                  v
+              [Sign Out]
+```

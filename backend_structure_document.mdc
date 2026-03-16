@@ -1,0 +1,314 @@
+---
+description: Apply these rules when making changes to the project
+globs:
+alwaysApply: true
+---
+
+Update this rule if user requested changes to the project requirement, etc.
+# Backend Structure Document
+
+This document explains the backend setup for our web application that connects to GoHighLevel (GHL) and surfaces social media planning, workflows & automations, opportunity pipelines, and conversations in a clean, branded interface. It uses everyday language and covers architecture, data storage, APIs, hosting, security, and more.
+
+## 1. Backend Architecture
+
+- **Framework**: Next.js 16 App Router with built-in API routes for all server logic. We use `proxy.ts` to intercept and secure outbound requests to GHL and OpenAI.
+- **Design Patterns**:  
+  - **API Gateway**: Next.js API routes act as a gateway, hiding API keys and enforcing rate limits.  
+  - **Repository Pattern**: Data access logic is encapsulated in service modules (e.g., `UserService`, `PipelineService`).  
+  - **Edge Functions**: Small serverless functions on Supabase for notifications and AI calls, keeping logic close to users.
+- **Scalability**:  
+  - Serverless functions on Vercel and Supabase auto-scale with traffic.  
+  - Caching frequent API responses in PostgreSQL reduces GHL calls.  
+  - Stateless API routes let us add more instances without customer impact.
+- **Maintainability**:  
+  - Clear separation of concerns: auth, business logic, data layer.  
+  - TypeScript throughout for early error detection.  
+  - Modular directory structure: `services/`, `models/`, `routes/`, `lib/`.
+- **Performance**:  
+  - Polling intervals tuned (metrics: 5 min, pipelines: 2 min, conversations: 30 s).  
+  - Next.js caching directives (`'use cache'`) in server components.  
+  - Lazy-load large datasets and use pagination.
+
+## 2. Database Management
+
+- **Type**: SQL database (PostgreSQL) managed by Supabase.
+- **Why PostgreSQL?**  
+  - Robust transactions, relational integrity, and rich query capabilities.  
+  - Row-Level Security (RLS) built in for per-user access control.
+- **Usage**:  
+  - **Auth & Roles**: Supabase Auth handles user accounts, social logins (Google/GitHub), and JWT issuance.  
+  - **Vault**: Secure storage for GHL access and refresh tokens.  
+  - **Data Storage**: User preferences, branding settings, custom pipelines, deals, workflows, conversation metadata, and cached API responses.
+- **Data Access**:  
+  - Service modules call Supabase client to read/write data.  
+  - RLS policies ensure users only see data for their organization and role.
+- **Management Practices**:  
+  - **Schema Migrations**: Managed by Supabase CLI via versioned SQL files.  
+  - **Backups**: Automatic daily backups with point-in-time recovery.  
+  - **Connection Pooling**: Supabase pools connections to handle spikes.
+
+## 3. Database Schema
+
+### Overview (Human-Readable)
+
+- **users**: App users with roles (Admin, Editor, Viewer) and contact info.
+- **gh_accounts**: Linked GoHighLevel accounts per user or team.
+- **tokens**: Secure vault of GHL access/refresh tokens and expiry timestamps.
+- **brands**: Uploaded logo, accent colors, theme settings per organization.
+- **pipelines**: Custom pipelines (name, owner, created_at).
+- **stages**: Pipeline stages (pipeline_id, title, order).
+- **deals**: Deals within a pipeline stage (title, value, assignee).
+- **workflows**: Automations (name, trigger, status, owner).
+- **workflow_steps**: Conditions and actions attached to workflows.
+- **conversations**: Thread metadata (channel, contact, last_message_at).
+- **messages**: Individual messages (conversation_id, sender, body, timestamp).
+- **api_cache**: Cached GHL responses (user_id, endpoint, params, data, expires_at).
+- **notifications**: In-app, email, and SMS notification records.
+
+### PostgreSQL Schema (DDL)
+
+```sql
+-- Users and Roles
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT UNIQUE NOT NULL,
+  full_name TEXT,
+  role TEXT NOT NULL CHECK (role IN ('admin','editor','viewer')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+
+-- GoHighLevel Accounts
+CREATE TABLE gh_accounts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  gh_account_id TEXT NOT NULL,
+  gh_account_name TEXT,
+  connected_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+
+-- Token Vault
+CREATE TABLE tokens (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  gh_account UUID REFERENCES gh_accounts(id) ON DELETE CASCADE,
+  access_token TEXT NOT NULL,
+  refresh_token TEXT NOT NULL,
+  expires_at TIMESTAMP WITH TIME ZONE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+
+-- Branding & Theme
+CREATE TABLE brands (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  logo_url TEXT,
+  accent_color TEXT,
+  theme TEXT CHECK (theme IN ('light','dark','auto')) DEFAULT 'auto'
+);
+
+-- Pipelines & Stages
+CREATE TABLE pipelines (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+CREATE TABLE stages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  pipeline_id UUID REFERENCES pipelines(id) ON DELETE CASCADE,
+  title TEXT NOT NULL,
+  "order" INTEGER NOT NULL
+);
+
+-- Deals
+CREATE TABLE deals (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  stage_id UUID REFERENCES stages(id) ON DELETE SET NULL,
+  title TEXT NOT NULL,
+  value NUMERIC,
+  assignee UUID REFERENCES users(id),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+
+-- Workflows
+CREATE TABLE workflows (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  owner_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  trigger_type TEXT NOT NULL,
+  status BOOLEAN DEFAULT TRUE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+CREATE TABLE workflow_steps (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  workflow_id UUID REFERENCES workflows(id) ON DELETE CASCADE,
+  step_type TEXT NOT NULL,
+  config JSONB,
+  "order" INTEGER NOT NULL
+);
+
+-- Conversations & Messages
+CREATE TABLE conversations (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  channel TEXT NOT NULL,
+  contact TEXT,
+  last_message_at TIMESTAMP WITH TIME ZONE,
+  assigned_to UUID REFERENCES users(id)
+);
+CREATE TABLE messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  conversation_id UUID REFERENCES conversations(id) ON DELETE CASCADE,
+  sender TEXT,
+  body TEXT,
+  timestamp TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+
+-- API Cache
+CREATE TABLE api_cache (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  endpoint TEXT NOT NULL,
+  params JSONB,
+  data JSONB,
+  expires_at TIMESTAMP WITH TIME ZONE
+);
+
+-- Notifications
+CREATE TABLE notifications (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT CHECK (type IN ('in-app','email','sms')),
+  event TEXT NOT NULL,
+  delivered BOOLEAN DEFAULT FALSE,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+```  
+
+## 4. API Design and Endpoints
+
+We follow RESTful conventions with Next.js API routes under `/api`.
+
+### Authentication
+- `POST /api/auth/signup` – Create local account or social signup via Supabase.
+- `POST /api/auth/signin` – Email/password or token-based login.
+- `GET /api/auth/callback` – Social login callback.
+- `POST /api/auth/signout` – Clear session.
+
+### GoHighLevel Integration
+- `POST /api/gh/connect` – Start OAuth flow for a new GHL account.
+- `GET /api/gh/accounts` – List connected GHL accounts.
+- `DELETE /api/gh/accounts/:id` – Remove a connection.
+
+### Social Planner
+- `GET /api/posts` – Fetch cached or live posts.
+- `POST /api/posts` – Create or schedule a post in GHL.
+- `PATCH /api/posts/:id` – Edit or reschedule.
+- `DELETE /api/posts/:id` – Cancel a scheduled post.
+
+### Workflows & Automations
+- `GET /api/workflows` – List workflows.
+- `POST /api/workflows` – Create a new workflow.
+- `PATCH /api/workflows/:id` – Update name, trigger, or status.
+- `GET /api/workflows/:id/steps` – List steps.
+- `POST /api/workflows/:id/steps` – Add a step.
+- `PATCH /api/workflows/:id/steps/:stepId` – Edit a step.
+- `DELETE /api/workflows/:id/steps/:stepId` – Remove a step.
+
+### Opportunities (Pipeline)
+- `GET /api/pipelines` – List pipelines.
+- `POST /api/pipelines` – Create a pipeline.
+- `PATCH /api/pipelines/:id` – Rename pipeline.
+- `DELETE /api/pipelines/:id` – Remove pipeline.
+- `GET /api/stages/:pipelineId` – List stages.
+- `POST /api/stages/:pipelineId` – Add stage.
+- `PATCH /api/stages/:id` – Update stage.
+- `DELETE /api/stages/:id` – Delete stage.
+- `GET /api/deals?pipelineId=…` – Fetch deals.
+- `POST /api/deals` – Add a deal.
+- `PATCH /api/deals/:id` – Move or edit deal.
+- `DELETE /api/deals/:id` – Remove deal.
+
+### Conversations
+- `GET /api/conversations` – List threads.
+- `GET /api/conversations/:id/messages` – List messages.
+- `POST /api/conversations/:id/message` – Send reply.
+- `PATCH /api/conversations/:id/assign` – Assign thread.
+- `PATCH /api/conversations/:id/tags` – Tag thread.
+
+### AI Features (Edge Functions)
+- `POST /api/ai/caption` – Suggest captions for a draft.
+- `POST /api/ai/summarize` – Summarize a conversation thread.
+- `POST /api/ai/optimize` – Recommend workflow improvements.
+
+### Notifications
+- `GET /api/notifications` – Fetch pending notifications.
+- `POST /api/notifications/mark-read` – Acknowledge in-app alerts.
+
+## 5. Hosting Solutions
+
+- **Frontend & API Routes**: Hosted on Vercel  
+  - Automatic deployments on every Git push.  
+  - Global CDN for static assets and serverless edge network for API routes.
+- **Database & Edge Functions**: Managed by Supabase  
+  - Scales PostgreSQL and serverless functions.  
+  - Built-in auth and Vault for tokens.
+- **Benefits**:  
+  - Zero-config scaling and SSL out of the box.  
+  - Pay-as-you-grow pricing.  
+  - High availability (99.9%+ uptime SLA).
+
+## 6. Infrastructure Components
+
+- **Load Balancer**: Vercel’s edge network routes requests to nearest instance.
+- **Caching**:  
+  - Database caching table (`api_cache`) with TTLs.  
+  - Next.js built-in component and route caching.
+- **Content Delivery Network**: Vercel’s global CDN for static assets.
+- **Queue/Backoff**: In-memory backoff logic in `proxy.ts` to handle 429 responses from GHL with exponential jitter.
+- **Notification Pipeline**:  
+  - Supabase triggers on inserts (e.g. in `notifications`).  
+  - Edge Functions deliver email (SMTP/SendGrid) or SMS (Twilio).
+
+## 7. Security Measures
+
+- **Authentication**: Supabase Auth issues JWTs for every user. All API routes require a valid token.
+- **Authorization**:  
+  - Row-Level Security (RLS) in Postgres ensures users only access their own data.  
+  - Role-based checks (admin/editor/viewer) at the service layer.
+- **Data Encryption**:  
+  - GHL tokens encrypted at rest in Supabase Vault.  
+  - HTTPS enforced for all endpoints.
+- **Input Validation & Sanitization**: Server-side checks on all incoming data; use parameterized queries to avoid injection.
+- **Rate-Limit Handling**:  
+  - Central logic to back off on 429, retry with exponential jitter.  
+  - Polling windows aligned with GHL limits.
+- **Secrets Management**:  
+  - Environment variables stored in Vercel and Supabase dashboards.  
+  - No secrets committed to source control.
+
+## 8. Monitoring and Maintenance
+
+- **Error Tracking**:  
+  - Sentry integration (`@supabase/sentry-js-integration`) for database operations and API errors.  
+  - Captures slow queries, non-throwable errors, and user activity breadcrumbs.
+- **Performance Monitoring**:  
+  - Real-time logs in Supabase Edge Functions.  
+  - Vercel analytics for cold starts and latency.
+- **Health Checks**:  
+  - Automated end-to-end tests with Playwright on GitHub Actions.  
+  - CI pipeline runs on every PR; successful builds auto-deploy.
+- **Maintenance**:  
+  - Nightly backups of the database.  
+  - Scheduled Supabase schema migrations via CI.  
+  - Dependency updates and security audits monthly.
+
+## 9. Conclusion and Overall Backend Summary
+
+Our backend uses Next.js API routes and Supabase to create a secure, scalable, and maintainable environment. Key highlights:
+
+- **Secure API Proxy**: Hides GHL and OpenAI keys, handles rate-limit backoff.
+- **Relational Data**: PostgreSQL with RLS for multi-tenant isolation and role-based access.
+- **Serverless Scaling**: Vercel and Supabase auto-scale without manual ops.
+- **AI and Notifications**: Edge Functions deliver on-demand AI suggestions and multi-channel alerts.
+- **Observability**: Sentry captures errors and performance data; tests ensure reliability.
+
+This structure aligns with project goals—providing a clutter-free, branded interface for social planning, automations, pipelines, and conversations—while safeguarding user data and ensuring smooth performance under load.
